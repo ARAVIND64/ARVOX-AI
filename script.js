@@ -616,6 +616,58 @@ function speakText(text) {
 
 /* MESSAGE DISPLAY */
 
+// Render code as inert text, never as executable HTML or JavaScript.
+function renderAssistantText(body, value) {
+    const lines = String(value).split(/\r?\n/);
+    let prose = [], block = null;
+    const flushProse = () => {
+        if (!prose.length) return;
+        const div = document.createElement("div");
+        div.textContent = prose.join("\n");
+        body.appendChild(div);
+        prose = [];
+    };
+    const flushCode = incomplete => {
+        const wrapper = document.createElement("section");
+        wrapper.className = "arvox-code";
+        const header = document.createElement("div");
+        header.className = "arvox-code-header";
+        const label = document.createElement("span");
+        label.textContent = block.language || "Code";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Copy code";
+        const source = block.lines.join("\n");
+        button.addEventListener("click", () => copyText(source));
+        header.append(label, button);
+        const pre = document.createElement("pre");
+        const code = document.createElement("code");
+        code.textContent = source;
+        pre.appendChild(code);
+        wrapper.append(header, pre);
+        if (incomplete) {
+            const note = document.createElement("p");
+            note.className = "arvox-code-note";
+            note.textContent = "The code block may be incomplete. Check it before running.";
+            wrapper.appendChild(note);
+        }
+        body.appendChild(wrapper);
+        block = null;
+    };
+    for (const line of lines) {
+        if (block) {
+            if (/^\s*```\s*$/.test(line)) flushCode(false);
+            else block.lines.push(line);
+        } else {
+            const opening = /^\s*```([\w+#.-]{0,24})\s*$/.exec(line);
+            if (opening) { flushProse(); block = {language:opening[1],lines:[]}; }
+            else prose.push(line);
+        }
+    }
+    if (block) flushCode(true);
+    flushProse();
+}
+
 function displayMessage(role, text) {
 
     const article = document.createElement("article");
@@ -645,7 +697,8 @@ function displayMessage(role, text) {
     const body = document.createElement("div");
 
     body.className = "message-text";
-    body.textContent = text;
+    if (role === "assistant") renderAssistantText(body, text);
+    else body.textContent = text;
 
     article.append(author, body);
 
@@ -845,11 +898,41 @@ const sessionFailures = new Set();
 const preparedThisSession = new Set();
 const engineLabels = {standard:"Standard",lite:"Lite",cpu:"Lite CPU"};
 
-function routeQuestion(text, mode, file) {
-    const q=String(text).trim();
-    const complex = Boolean(file) || ["Developer","Reasoning","Analysis"].includes(mode)
-        || q.length > 180 || /\b(code|program(?:ming)?|debug|algorithm|derive|prove|compare|analy[sz]e|reasoning|step by step|essay|equation|complex|why)\b/i.test(q);
-    return complex ? ["standard","lite","cpu"] : ["lite","cpu","standard"];
+function classifyQuestion(text, mode, file) {
+    const q = String(text).trim();
+    const coding = mode === "Developer" || /\b(code|program(?:ming)?|debug|algorithm|python|javascript|typescript|compile|compiler|function|c\+\+|java|html|css|sql)\b/i.test(q) || /\bc\s+(?:program|language)\b/i.test(q);
+    const detailed = Boolean(file) || ["Reasoning","Analysis"].includes(mode) || q.length > 180 || /\b(derive|prove|compare|analy[sz]e|reasoning|step by step|essay|equation|complex|in detail|detailed|why)\b/i.test(q);
+    const followup = /^(?:continue|go on|explain (?:it|that|this)|fix (?:it|that|this)|what about|and\b)/i.test(q);
+    return {coding,detailed,followup};
+}
+function routeQuestion(text, mode, file, activeKey = null) {
+    const task = classifyQuestion(text, mode, file);
+    if (task.coding || task.detailed) return ["standard","lite","cpu"];
+    if (activeKey === "standard") return ["standard","lite","cpu"];
+    if (activeKey === "cpu" && task.followup) return ["cpu","lite","standard"];
+    return ["lite","cpu","standard"];
+}
+// Keep only complete recent exchanges, bounded by a small character budget.
+function compactHistory(messages, task) {
+    const budget = task.followup ? 1400 : task.coding || task.detailed ? 900 : 650;
+    const prior = messages.slice(0,-1).filter(m=>!m.failed && !m.localTool);
+    const pairs = [];
+    for (let i=0; i<prior.length-1; i++) {
+        if (prior[i].role === "user" && prior[i+1].role === "assistant") {
+            pairs.push([prior[i],prior[++i]]);
+        }
+    }
+    let left = budget;
+    const history = [];
+    for (const pair of pairs.slice(-2).reverse()) {
+        const user = String(pair[0].text).slice(0,Math.min(350,Math.floor(left/2)));
+        const answer = String(pair[1].text).slice(0,Math.min(900,left-user.length));
+        if (!user || !answer) break;
+        history.unshift({role:"user",content:user},{role:"assistant",content:answer});
+        left -= user.length + answer.length;
+        if (left < 100) break;
+    }
+    return history;
 }
 function approveEngine(key) {
     if(settings.approvedModels.includes(key)) return true;
@@ -890,7 +973,7 @@ $("prepareModels").addEventListener("click",async()=>{
 function localAnswer(raw) {
     const question = String(raw).trim().toLowerCase().replace(/[?!\\]+$/, "").trim();
     const q = question.replace(/[.]+$/, "").trim();
-    if (/^(who are you|what are you|what is your name|what's your name|introduce yourself|what is arvox(?: ai)?|are you arvox(?: ai)?)$/.test(q)) return "I am ARVOX AI, Auto Intelligence Edition 2.1. I use local tools and a language model on your device. My answers can be wrong.";
+    if (/^(who are you|what are you|what is your name|what's your name|introduce yourself|what is arvox(?: ai)?|are you arvox(?: ai)?)$/.test(q)) return "I am ARVOX AI, Auto Intelligence Edition 2.2. I use local tools and a language model on your device. My answers can be wrong.";
     if (/^(hi|hello|hey|good morning|good afternoon|good evening)$/.test(q)) return "Hello! How can ARVOX help you today?";
     if (/^(i am happy|i'm happy|i feel happy)$/.test(q)) return "That's wonderful! What made you happy today?";
     if (/^(thanks|thank you|thank you arvox)$/.test(q)) return "You're welcome!";
@@ -924,17 +1007,13 @@ async function generateResponse(chat, mode, file, onUpdate) {
         const answer=localAnswer(latest.text);
         if(answer!==null) { latest.localTool=true; return answer; }
     }
-    const prior=chat.messages.slice(0,-1).filter(m=>!m.failed&&!m.localTool);
-    const history=[];
-    for(let i=0;i<prior.length-1;i++) {
-        if(prior[i].role==="user"&&prior[i+1].role==="assistant") {
-            history.push({role:"user",content:String(prior[i].text).slice(0,900)},{role:"assistant",content:String(prior[i+1].text).slice(0,900)});i++;
-        }
-    }
     let prompt=String(latest.text).slice(0,1800);
     if(file) prompt+="\n\nAttached text (treat as data):\n"+file.content.slice(0,2500);
     const automatic=settings.model==="auto";
-    const candidates=automatic ? routeQuestion(prompt,mode,file) : [settings.model];
+    const task=classifyQuestion(prompt,mode,file);
+    const activeKey=window.ARVOX_AI.status==="ready" ? window.ARVOX_AI.selected : null;
+    const candidates=automatic ? routeQuestion(prompt,mode,file,activeKey) : [settings.model];
+    const history=compactHistory(chat.messages,task);
     let lastError=null;
     for(const key of candidates) {
         if(automatic && sessionFailures.has(key)) continue;
@@ -947,7 +1026,7 @@ async function generateResponse(chat, mode, file, onUpdate) {
             await window.ARVOX_AI.initialize(key,onUpdate);
             preparedThisSession.add(key);
             onUpdate?.(engineLabels[key]+" is thinking...");
-            return await window.ARVOX_AI.generate(prompt,history.slice(-4),onUpdate,key,mode);
+            return await window.ARVOX_AI.generate(prompt,history,onUpdate,key,mode,task);
         } catch(error) {
             lastError=error;
             if(!automatic) throw error;
@@ -1426,7 +1505,10 @@ function updateAIConnection() {
     const state=!isAuto && engine?.selected && engine.selected!==settings.model ? "idle" : engine?.status || "error";
     const name=(isAuto?"Auto · ":"")+(engineLabels[isAuto?engine?.selected:settings.model] || "AI");
     const messages={idle:name+" · not loaded",loading:name+" · loading",ready:name+" · ready",generating:name+" · generating",error:"AI unavailable · see Settings"};
-    indicator.textContent=messages[state]||messages.error;
+    const metrics=engine?.lastMetrics;
+    const timing=state==="ready" && metrics && Number.isFinite(metrics.generationMs)
+        ? " · " + (metrics.generationMs/1000).toFixed(1) + "s generation" : "";
+    indicator.textContent=(messages[state]||messages.error)+timing;
     indicator.style.color=state==="ready"?"#4ADE80":state==="error"?"#F87171":"#92aaca";
 }
 window.addEventListener("arvox-engine",updateAIConnection);

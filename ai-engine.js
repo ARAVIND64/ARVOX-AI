@@ -1,7 +1,7 @@
 "use strict";
 (() => {
     let active = null, pending = null, selected = null, library = null;
-    let state = "idle";
+    let state = "idle", lastMetrics = null;
     const report = (status, message) => {
         state = status;
         window.dispatchEvent(new CustomEvent("arvox-engine", {detail: {status, message}}));
@@ -12,10 +12,11 @@
     window.ARVOX_AI = {
         get status() { return state; },
         get selected() { return selected; },
+        get lastMetrics() { return lastMetrics; },
         async reset() {
             if (pending) throw fail("The AI is still loading. Try again after loading completes.");
             const previous = active;
-            active = null; selected = null;
+            active = null; selected = null; lastMetrics = null;
             report("idle", "AI not loaded");
             if (previous) await previous.dispose();
         },
@@ -62,25 +63,47 @@
             catch (e) { active = null; selected = null; report("error", "AI loading failed"); throw e; }
             finally { pending = null; }
         },
-        async generate(message, history = [], onUpdate, key = "lite", mode = "Genesis") {
+        async generate(message, history = [], onUpdate, key = "lite", mode = "Genesis", task = {}) {
             const model = getModel(key);
             const engine = await this.initialize(key, onUpdate);
-            const modes = {Creative:"Offer original ideas.", Developer:"Give clear code and explain its use.", Reasoning:"Explain your reasoning briefly.", Learning:"Teach with simple examples.", Explorer:"Explain the topic clearly.", Analysis:"Summarize key points."};
-            const instruction = "You are ARVOX AI, a helpful assistant. Answer the latest question directly. Be concise, safe and accurate. Say when unsure. Do not request private information. If the topic is missing, ask what topic. " + (modes[mode] || "");
-            let partial = "";
+            const coding = Boolean(task.coding);
+            const detailed = Boolean(task.detailed);
+            const modes = {Creative:"Offer original ideas.", Reasoning:"Explain key steps.", Learning:"Teach simply.", Analysis:"Summarize key points."};
+            const instruction = coding
+                ? "You are ARVOX AI. Answer the latest request with complete, runnable code in a fenced code block. Include required imports, correct input/output and relevant edge cases. Check syntax and logic. Keep explanations short. Do not claim you executed the code. Say if unsure."
+                : "You are ARVOX AI. Answer the latest question directly, briefly and accurately. Admit uncertainty. Do not request private information. " + (modes[mode] || "");
+            const maxTokens = coding ? (key === "standard" ? 320 : 160)
+                : detailed ? (key === "standard" ? 180 : model.maxTokens)
+                : key === "standard" ? 96 : key === "lite" ? 72 : 64;
+            let partial = "", lastPaint = 0, firstTokenMs = null;
+            const started = performance.now();
+            lastMetrics = null;
             const streamer = typeof onUpdate === "function" ? new library.TextStreamer(engine.tokenizer, {
                 skip_prompt: true, skip_special_tokens: true,
-                callback_function: text => { partial += text; if (partial.trim()) onUpdate(partial); }
+                callback_function: text => {
+                    partial += text;
+                    if (!partial.trim()) return;
+                    const now = performance.now();
+                    if (firstTokenMs === null) firstTokenMs = now - started;
+                    if (!lastPaint || now - lastPaint >= 80) {
+                        lastPaint = now;
+                        onUpdate(partial);
+                    }
+                }
             }) : null;
             report("generating", model.name + " generating");
             try {
                 const result = await engine([{role:"system",content:instruction}, ...history, {role:"user",content:String(message)}], {
-                    max_new_tokens: model.maxTokens, do_sample:false, repetition_penalty:1.12, no_repeat_ngram_size:3,
+                    max_new_tokens: maxTokens, do_sample:false,
+                    repetition_penalty: coding ? 1.0 : 1.08,
+                    ...(coding ? {} : {no_repeat_ngram_size:3}),
                     ...(streamer ? {streamer} : {}), return_full_text:false
                 });
                 const generated = result?.[0]?.generated_text;
                 const answer = Array.isArray(generated) ? generated.filter(m=>m.role==="assistant").pop()?.content : generated;
                 if (typeof answer !== "string" || !answer.trim()) throw fail("The model returned no answer. Try rephrasing the question.");
+                lastMetrics = {generationMs:performance.now()-started, firstTokenMs};
+                onUpdate?.(answer.trim());
                 return answer.trim();
             } finally { report("ready", model.name + " ready"); }
         }

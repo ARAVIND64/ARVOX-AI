@@ -15,6 +15,15 @@
     <title>ARVOX | Intelligence Beyond Limits</title>
 
     <link rel="stylesheet" href="style.css">
+    <style>
+      .arvox-code {margin:12px 0;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--bg);max-width:100%;}
+      .arvox-code-header {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;background:var(--surface2);font-size:12px;color:var(--muted);}
+      .arvox-code-header button {border:1px solid var(--border);border-radius:7px;background:var(--surface);padding:6px 10px;color:var(--text);font-size:12px;}
+      .arvox-code pre {margin:0;padding:14px;overflow-x:auto;white-space:pre;max-width:100%;font:13px/1.65 Consolas,monospace;color:var(--ice);}
+      .arvox-code pre code {font:inherit;white-space:inherit;}
+      .arvox-code-note {padding:8px 12px;color:var(--muted);font-size:12px;}
+      .message-text {min-width:0;max-width:100%;}
+    </style>
 </head>
 
 <body data-theme="signature">
@@ -516,7 +525,7 @@
             <option value="cpu">Lite - CPU (experimental)</option>
         </select>
     </label>
-    <p class="privacy-note">Auto selects an engine locally. Standard may need a large download (about 786 MB for weights alone). Only one engine stays in memory. Cached files may be removed by the browser. AI answers can be wrong.</p>
+    <p class="privacy-note">Auto selects an engine locally and may reuse an already loaded Standard engine for shorter questions to avoid switching. Standard may need a large download (about 786 MB for weights alone). Only one engine stays in memory. Cached files may be removed by the browser. AI answers can be wrong.</p>
     <button type="button" class="dialog-button" id="prepareModels">Prepare all engines</button>
     <p id="prepareStatus" class="privacy-note" role="status" aria-live="polite">Not checked in this session.</p>
 
@@ -558,7 +567,7 @@
 
     <div class="about-info">
         <p>Edition: Signature</p>
-        <p>Version: 2.1.0 Auto Intelligence</p>
+        <p>Version: 2.2.0 Auto Intelligence Performance</p>
         <p>AI engine: Qwen / SmolLM2 via Transformers.js</p>
         <p>Architecture: On-device inference and local tools</p>
         <p>AI output can be inaccurate. Not intended for high-stakes decisions.</p>
