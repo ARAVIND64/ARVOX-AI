@@ -1,4 +1,4 @@
-﻿
+
 
 "use strict";
 
@@ -62,7 +62,7 @@ const defaults = {
         "(prefers-reduced-motion: reduce)"
     ).matches,
     launch: true,
-    storage: true
+    storage: false
 };
 
 let settings = {
@@ -395,7 +395,7 @@ function renderHistory() {
         const rename = document.createElement("button");
 
         rename.className = "history-action";
-        rename.textContent = "âœŽ";
+        rename.textContent = "\u270E";
         rename.title = "Rename conversation";
         rename.setAttribute("aria-label", "Rename conversation");
 
@@ -420,7 +420,7 @@ function renderHistory() {
         const remove = document.createElement("button");
 
         remove.className = "history-action";
-        remove.textContent = "Ã—";
+        remove.textContent = "\u00D7";
         remove.title = "Delete conversation";
         remove.setAttribute("aria-label", "Delete conversation");
 
@@ -835,6 +835,23 @@ async function generateResponse(chat, mode, file, onUpdate) {
         throw new Error("No message provided.");
     }
 
+    // Device clock questions do not need a language model or network.
+    const question = latest.content.trim().toLowerCase()
+        .replace(/[?!.\\]+$/, "").trim();
+    if (!file) {
+        const now = new Date();
+        if (/^(what(?: is|'s) (?:the |current )?time(?: now)?|(?:tell me )?(?:the |current )time|time now)$/.test(question)) {
+            return "The current device time is " + now.toLocaleTimeString([], {
+                hour: "numeric", minute: "2-digit"
+            }) + ".";
+        }
+        if (/^(what(?: is|'s) (?:the |today's |current )?date(?: today)?|(?:tell me )?(?:the |today's |current )date|what day is (?:it|today)|date today)$/.test(question)) {
+            return "Today is " + now.toLocaleDateString([], {
+                weekday: "long", year: "numeric", month: "long", day: "numeric"
+            }) + ".";
+        }
+    }
+
     let prompt = latest.content;
 
     if (mode && mode.toLowerCase() !== "genesis") {
@@ -848,11 +865,11 @@ async function generateResponse(chat, mode, file, onUpdate) {
 
     onUpdate?.("ARVOX is loading its private AI engine...");
 
-    await window.ARVOX_AI.initialize();
+    await window.ARVOX_AI.initialize(onUpdate);
 
     onUpdate?.("ARVOX is thinking...");
 
-    return await window.ARVOX_AI.generate(prompt, history);
+    return await window.ARVOX_AI.generate(prompt, history, onUpdate);
 }
 /* SEND MESSAGE */
 
@@ -974,8 +991,7 @@ async function sendMessage() {
 
         const errorMessage =
             "Unable to generate a response. " +
-            "Please check that Ollama and the " +
-            "ARVOX server are running, then try again.";
+            "Check your browser GPU support and model download connection, then try again.";
 
         if (conversations.includes(chat)) {
 

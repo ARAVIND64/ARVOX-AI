@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "arvox-online-v3";
+const CACHE_NAME = "arvox-online-v4";
 
 const APP_FILES = [
     "./ai-engine.js",
@@ -28,7 +28,7 @@ self.addEventListener("activate", event => {
             Promise.all(
                 keys
                     .filter(key =>
-                        key.startsWith("arvox-") &&
+                        key.startsWith("arvox-online-") &&
                         key !== CACHE_NAME
                     )
                     .map(key => caches.delete(key))
@@ -51,11 +51,12 @@ self.addEventListener("fetch", event => {
 
     event.respondWith(
         fetch(request).catch(() =>
-            caches.match(request).then(cached => {
+            caches.open(CACHE_NAME).then(async cache => {
+                const cached = await cache.match(request);
                 if (cached) return cached;
 
                 if (request.mode === "navigate") {
-                    return caches.match("./index.html");
+                    return (await cache.match("./index.html")) || Response.error();
                 }
 
                 return Response.error();

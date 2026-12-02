@@ -2,19 +2,21 @@
 "use strict";
 
 let enginePromise = null;
+let arvoxTextStreamer = null;
 
 window.ARVOX_AI = {
 
-    async initialize() {
+    async initialize(onProgress) {
 
         if (!enginePromise) {
 
             enginePromise = (async () => {
 
-                const { pipeline, env } = await import(
+                const { pipeline, env, TextStreamer } = await import(
                     "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.7.2"
                 );
 
+                arvoxTextStreamer = TextStreamer;
                 env.allowLocalModels = false;
                 env.useBrowserCache = true;
 
@@ -26,10 +28,16 @@ window.ARVOX_AI = {
                         dtype: "q4",
 
                         progress_callback: progress => {
-                            console.log(
-                                "ARVOX model loading:",
-                                progress.status
-                            );
+                            if (progress.status === "progress" &&
+                                Number.isFinite(progress.progress)) {
+                                const percent = Math.max(0, Math.min(100,
+                                    Math.round(progress.progress)));
+                                onProgress?.("Downloading AI file: " + percent + "%");
+                            } else if (progress.status === "done") {
+                                onProgress?.("Preparing AI model...");
+                            } else if (progress.status === "ready") {
+                                onProgress?.("AI model ready.");
+                            }
                         }
                     }
                 );
@@ -47,9 +55,19 @@ window.ARVOX_AI = {
         return enginePromise;
     },
 
-    async generate(message, history = []) {
+    async generate(message, history = [], onUpdate) {
 
         const engine = await this.initialize();
+
+        let partial = "";
+        const streamer = typeof onUpdate === "function" && arvoxTextStreamer
+            ? new arvoxTextStreamer(engine.tokenizer, {
+                skip_prompt: true,
+                callback_function: text => {
+                    partial += text;
+                    if (partial.trim()) onUpdate(partial);
+                }
+            }) : null;
 
         const result = await engine(
             [
@@ -58,7 +76,9 @@ window.ARVOX_AI = {
                     content:
                         "You are ARVOX AI, a helpful assistant. " +
                         "Give clear, safe and accurate answers. " +
-                        "Admit when you are unsure."
+                        "Keep answers concise. Avoid repetition. " +
+                        "Ask a clarifying question if the topic is unspecified. " +
+                        "Admit when you are unsure. Do not request sensitive information."
                 },
 
                 ...history,
@@ -71,6 +91,9 @@ window.ARVOX_AI = {
             {
                 max_new_tokens: 80,
                 do_sample: false,
+                repetition_penalty: 1.15,
+                no_repeat_ngram_size: 3,
+                ...(streamer ? { streamer } : {}),
                 return_full_text: false
             }
         );
@@ -83,9 +106,11 @@ window.ARVOX_AI = {
                 .filter(item => item.role === "assistant")
                 .pop();
 
-            return reply?.content || "No response generated.";
+            if (reply?.content?.trim()) return reply.content.trim();
+            throw new Error("No response generated.");
         }
 
-        return String(generated);
+        if (typeof generated === "string" && generated.trim()) return generated.trim();
+        throw new Error("No response generated.");
     }
 };
