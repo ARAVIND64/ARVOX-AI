@@ -1,14 +1,11 @@
-
 "use strict";
-
 window.ARVOX_CONFIG = Object.freeze({
     name: "ARVOX AI",
-    version: "1.5.0",
-    edition: "Online",
-    provider: null,
-    apiBase: null,
-    streaming: true,
-    maxHistory: 20,
-    maxInputLength: 12000,
-    maxFileLength: 8000
+    version: "2.0.0",
+    edition: "Standard",
+    models: Object.freeze({
+        standard: Object.freeze({name: "Standard (Qwen 0.5B)", id: "onnx-community/Qwen2.5-0.5B-Instruct", revision: "cc5cc01a65cc3ff17bdb73a7de33d879f62599b0", device: "webgpu", dtype: "q4", maxTokens: 160}),
+        lite: Object.freeze({name: "Lite (SmolLM2 135M)", id: "onnx-community/SmolLM2-135M-Instruct-ONNX-MHA", device: "webgpu", dtype: "q4", maxTokens: 100}),
+        cpu: Object.freeze({name: "Lite (CPU)", id: "onnx-community/SmolLM2-135M-Instruct-ONNX-MHA", device: "wasm", dtype: "q4", maxTokens: 80})
+    })
 });

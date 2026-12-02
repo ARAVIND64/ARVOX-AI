@@ -7,7 +7,6 @@
     <meta name="viewport"
           content="width=device-width, initial-scale=1.0">
 
-    <meta name="theme-color" content="#030610">
     <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#050914">
 <link rel="apple-touch-icon" href="./assets/icon-192.png">
@@ -508,6 +507,16 @@
         <input type="checkbox" id="storageToggle">
     </label>
 
+    <label class="setting">
+        AI model
+        <select id="modelSelect">
+            <option value="standard">Standard - Qwen 0.5B</option>
+            <option value="lite">Lite - SmolLM2 135M</option>
+            <option value="cpu">Lite - CPU (experimental)</option>
+        </select>
+    </label>
+    <p class="privacy-note">Standard needs a larger initial download (about 786 MB for model weights alone). Lite is intended for slower devices. Models run on-device. AI answers can be wrong.</p>
+
     <button class="dialog-button" id="exportAll">
         Export conversations
     </button>
@@ -517,8 +526,7 @@
     </button>
 
     <p class="privacy-note">
-        Browser history is not encrypted.
-        Voice recognition may use an online service.
+        Chat history is not encrypted. Voice input may use an online service. Read aloud uses local voices only. Model and library downloads contact external providers. Avoid sensitive information.
     </p>
 
 </dialog>
@@ -547,9 +555,10 @@
 
     <div class="about-info">
         <p>Edition: Signature</p>
-        <p>Version: 1.0</p>
-        <p>AI engine: Not connected</p>
-        <p>Architecture: Local-first frontend</p>
+        <p>Version: 2.0.0 Standard</p>
+        <p>AI engine: Qwen / SmolLM2 via Transformers.js</p>
+        <p>Architecture: On-device inference and local tools</p>
+        <p>AI output can be inaccurate. Not intended for high-stakes decisions.</p>
     </div>
 
 </dialog>

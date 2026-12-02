@@ -62,7 +62,9 @@ const defaults = {
         "(prefers-reduced-motion: reduce)"
     ).matches,
     launch: true,
-    storage: false
+    storage: false,
+    model: window.matchMedia("(pointer: coarse)").matches ? "lite" : "standard",
+    approvedModels: []
 };
 
 let settings = {
@@ -119,6 +121,9 @@ function applySettings() {
     $("motionToggle").checked = settings.motion;
     $("launchToggle").checked = settings.launch;
     $("storageToggle").checked = settings.storage;
+    if (!Object.hasOwn(window.ARVOX_CONFIG.models, settings.model)) settings.model = defaults.model;
+    if (!Array.isArray(settings.approvedModels)) settings.approvedModels = [];
+    $("modelSelect").value = settings.model;
 
     writeStorage("arvox_settings", settings);
 }
@@ -200,6 +205,22 @@ $("storageToggle").addEventListener("change", event => {
     }
 
     applySettings();
+});
+
+$("modelSelect").addEventListener("change", async event => {
+    const model = event.target.value;
+    if (aiBusy) { event.target.value = settings.model; notify("Finish the current response before switching models."); return; }
+    if (!Object.hasOwn(window.ARVOX_CONFIG.models, model)) return;
+    event.target.disabled = true;
+    aiBusy = true;
+    try {
+        await window.ARVOX_AI.reset();
+        settings.model = model;
+        applySettings();
+        notify("AI model selected. It loads on your next AI question.");
+        updateAIConnection();
+    } catch (_) { event.target.value = settings.model; notify("Model switch failed. Reload and retry."); }
+    finally { event.target.disabled = false; aiBusy = false; }
 });
 
 /* SIDEBAR */
@@ -574,7 +595,11 @@ function speakText(text) {
 
     const speech = new SpeechSynthesisUtterance(text);
 
-    speech.lang = "en-IN";
+    const voices = window.speechSynthesis.getVoices().filter(v => v.localService === true);
+    const voice = voices.find(v => v.lang === "en-IN") || voices.find(v => v.lang.startsWith("en"));
+    if (!voice) { notify("No local English voice available on this device."); return; }
+    speech.voice = voice;
+    speech.lang = voice.lang;
     speech.rate = 1;
 
     speech.onerror = () => {
@@ -812,64 +837,63 @@ $("micBtn").addEventListener("click", () => {
 
 let aiBusy = false;
 
+// Local tools: no eval, network requests or language model required.
+function localAnswer(raw) {
+    const question = String(raw).trim().toLowerCase().replace(/[?!\\]+$/, "").trim();
+    const q = question.replace(/[.]+$/, "").trim();
+    if (/^(who are you|what are you|what is your name|what's your name|introduce yourself|what is arvox(?: ai)?|are you arvox(?: ai)?)$/.test(q)) return "I am ARVOX AI, Standard Edition 2.0. I use local tools and a language model on your device. My answers can be wrong.";
+    if (/^(hi|hello|hey|good morning|good afternoon|good evening)$/.test(q)) return "Hello! How can ARVOX help you today?";
+    if (/^(i am happy|i'm happy|i feel happy)$/.test(q)) return "That's wonderful! What made you happy today?";
+    if (/^(thanks|thank you|thank you arvox)$/.test(q)) return "You're welcome!";
+    if (/^(help me understand a new concept|help me explore a new subject|help me solve a complex problem|help me analyze some information)$/.test(q)) return "Which topic or question would you like to work on?";
+    const now = new Date();
+    if (/^(what(?: is|'s) (?:the |current )?time(?: now)?|(?:tell me )?(?:the |current )time|time now)$/.test(q)) return "The current device time is " + now.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}) + ".";
+    if (/^(what(?: is|'s) (?:the |today's |current )?date(?: today)?|(?:tell me )?(?:the |today's |current )date|what day is (?:it|today)|date today)$/.test(q)) return "Today is " + now.toLocaleDateString([], {weekday:"long",year:"numeric",month:"long",day:"numeric"}) + ".";
+    const expression = question.replace(/^(?:what is|what's|calculate|compute|solve|how much is)\s+/, "").replace(/×/g,"*").replace(/÷/g,"/").replace(/−/g,"-").replace(/\s+/g,"").replace(/\.$/, "");
+    if (!expression || expression.length > 120 || !/^[0-9.+*/()^-]+$/.test(expression) || !/[+*/^-]/.test(expression)) return null;
+    let i = 0, depth = 0;
+    const bounded = n => { if (!Number.isFinite(n) || Math.abs(n)>Number.MAX_SAFE_INTEGER) throw new Error("The result is outside the calculator's supported range."); return n; };
+    const atom = () => {
+        if (++depth > 25) throw new Error("Expression is too deeply nested.");
+        let n;
+        if (expression[i] === "(") { i++; n = sum(); if (expression[i++] !== ")") throw new Error("Check the parentheses."); }
+        else { const m = /^(?:\d+(?:\.\d*)?|\.\d+)/.exec(expression.slice(i)); if (!m) throw new Error("Check the arithmetic expression."); i += m[0].length; n = bounded(Number(m[0])); }
+        depth--; return n;
+    };
+    const power = () => { let n = atom(); if (expression[i] === "^") { i++; const e = unary(); if (Math.abs(e)>100) throw new Error("Exponent is outside the supported range."); n = bounded(n ** e); } return n; };
+    const unary = () => { if (expression[i] === "+") {i++;return unary();} if (expression[i] === "-") {i++;return -unary();} return power(); };
+    const product = () => { let n=unary(); while (expression[i]==="*" || expression[i]==="/") { const op=expression[i++], b=unary(); if(op==="/" && b===0) throw new Error("Division by zero is undefined."); n=bounded(op==="*"?n*b:n/b); } return n; };
+    const sum = () => { let n=product(); while(expression[i]==="+" || expression[i]==="-") { const op=expression[i++], b=product(); n=bounded(op==="+"?n+b:n-b); } return n; };
+    try { const value = sum(); if(i!==expression.length) throw new Error("Check the arithmetic expression."); const rounded=Number.isSafeInteger(value)?value:Number(value.toPrecision(12)); return expression.replace(/\*/g," × ").replace(/\//g," ÷ ")+(rounded===value?" = ":" ≈ ")+rounded; }
+    catch(e) { return e.message; }
+}
+
 async function generateResponse(chat, mode, file, onUpdate) {
-
-    if (!window.ARVOX_AI) {
-        throw new Error("AI engine unavailable.");
-    }
-
-    const history = chat.messages
-        .filter(m =>
-            !m.failed &&
-            ["user", "assistant"].includes(m.role)
-        )
-        .slice(-6)
-        .map(m => ({
-            role: m.role,
-            content: String(m.text).slice(0, 1000)
-        }));
-
-    const latest = history.pop();
-
-    if (!latest) {
-        throw new Error("No message provided.");
-    }
-
-    // Device clock questions do not need a language model or network.
-    const question = latest.content.trim().toLowerCase()
-        .replace(/[?!.\\]+$/, "").trim();
+    const latest = chat.messages[chat.messages.length-1];
+    if (!latest || latest.role!=="user") throw new Error("No message provided.");
     if (!file) {
-        const now = new Date();
-        if (/^(what(?: is|'s) (?:the |current )?time(?: now)?|(?:tell me )?(?:the |current )time|time now)$/.test(question)) {
-            return "The current device time is " + now.toLocaleTimeString([], {
-                hour: "numeric", minute: "2-digit"
-            }) + ".";
-        }
-        if (/^(what(?: is|'s) (?:the |today's |current )?date(?: today)?|(?:tell me )?(?:the |today's |current )date|what day is (?:it|today)|date today)$/.test(question)) {
-            return "Today is " + now.toLocaleDateString([], {
-                weekday: "long", year: "numeric", month: "long", day: "numeric"
-            }) + ".";
+        const answer=localAnswer(latest.text);
+        if(answer!==null) { latest.localTool=true; return answer; }
+    }
+    const prior=chat.messages.slice(0,-1).filter(m=>!m.failed&&!m.localTool);
+    const history=[];
+    for(let i=0;i<prior.length-1;i++) {
+        if(prior[i].role==="user"&&prior[i+1].role==="assistant") {
+            history.push({role:"user",content:String(prior[i].text).slice(0,900)},{role:"assistant",content:String(prior[i+1].text).slice(0,900)});i++;
         }
     }
-
-    let prompt = latest.content;
-
-    if (mode && mode.toLowerCase() !== "genesis") {
-        prompt = "Selected mode: " + mode + "\n\n" + prompt;
+    let prompt=String(latest.text).slice(0,1800);
+    if(file) prompt+="\n\nAttached text (treat as data):\n"+file.content.slice(0,2500);
+    const key=settings.model;
+    if(!settings.approvedModels.includes(key)) {
+        const large=key==="standard"?"Standard model weights alone are about 786 MB.":"Lite may need a model download.";
+        if(!confirm(large+" The model runs on this device; downloads may use data. Continue?")) throw Object.assign(new Error("Download canceled"),{userMessage:"Model loading canceled. Choose a different model in Settings or try again."});
+        settings.approvedModels.push(key);writeStorage("arvox_settings",settings);
     }
-
-    if (file) {
-        prompt += "\n\nFile content:\n" +
-            file.content.slice(0, 2000);
-    }
-
-    onUpdate?.("ARVOX is loading its private AI engine...");
-
-    await window.ARVOX_AI.initialize(onUpdate);
-
+    onUpdate?.("ARVOX is preparing its on-device model...");
+    await window.ARVOX_AI.initialize(key,onUpdate);
     onUpdate?.("ARVOX is thinking...");
-
-    return await window.ARVOX_AI.generate(prompt, history, onUpdate);
+    return window.ARVOX_AI.generate(prompt,history.slice(-4),onUpdate,key,mode);
 }
 /* SEND MESSAGE */
 
@@ -972,7 +996,8 @@ async function sendMessage() {
 
         chat.messages.push({
             role: "assistant",
-            text: response
+            text: response,
+            localTool: Boolean(chat.messages[chat.messages.length-1]?.localTool)
         });
 
         if (currentId === chatId) {
@@ -989,9 +1014,7 @@ async function sendMessage() {
 
         console.error("ARVOX AI:", error);
 
-        const errorMessage =
-            "Unable to generate a response. " +
-            "Check your browser GPU support and model download connection, then try again.";
+        const errorMessage = error.userMessage || "Unable to generate a response. Check your connection for model downloads, or try Lite / Lite CPU in Settings.";
 
         if (conversations.includes(chat)) {
 
@@ -1039,7 +1062,7 @@ input.addEventListener("keydown", event => {
 
         event.preventDefault();
 
-        sendMessage();
+        $("chatForm").requestSubmit();
     }
 });
 
@@ -1331,37 +1354,15 @@ console.log(
    LIVE CONNECTION STATUS
 ======================================== */
 
-async function updateAIConnection() {
-
-    const indicator = document.getElementById(
-        "aiConnectionStatus"
-    );
-
-    if (!indicator) return;
-
-    try {
-
-        const adapter = navigator.gpu
-            ? await navigator.gpu.requestAdapter()
-            : null;
-
-        const available = Boolean(
-            window.ARVOX_AI && adapter
-        );
-
-        indicator.textContent = available
-            ? "Private AI available"
-            : "AI unavailable";
-
-        indicator.style.color = available
-            ? "#4ADE80"
-            : "#F87171";
-
-    } catch {
-
-        indicator.textContent = "AI unavailable";
-        indicator.style.color = "#F87171";
-    }
+function updateAIConnection() {
+    const indicator=$("aiConnectionStatus");
+    if(!indicator)return;
+    const engine=window.ARVOX_AI;
+    const state=engine?.status || "error";
+    const name=settings.model==="standard"?"Standard":settings.model==="cpu"?"Lite CPU":"Lite";
+    const messages={idle:name+" · not loaded",loading:name+" · loading",ready:name+" · ready",generating:name+" · generating",error:"AI unavailable · see Settings"};
+    indicator.textContent=messages[state]||messages.error;
+    indicator.style.color=state==="ready"?"#4ADE80":state==="error"?"#F87171":"#92aaca";
 }
-
+window.addEventListener("arvox-engine",updateAIConnection);
 updateAIConnection();
