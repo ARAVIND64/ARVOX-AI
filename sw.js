@@ -1,5 +1,5 @@
 "use strict";
-const CACHE_NAME = "arvox-online-standard-2.0.0";
+const CACHE_NAME = "arvox-online-auto-2.1.0";
 const APP_FILES = ["./", "./index.html", "./style.css", "./script.js", "./ai-config.js", "./ai-engine.js", "./manifest.json", "./assets/arvox-logo.png", "./assets/icon-192.png", "./assets/icon-512.png"];
 const SHELL = new Set(APP_FILES.map(path => new URL(path, self.registration.scope).href));
 self.addEventListener("install", event => {

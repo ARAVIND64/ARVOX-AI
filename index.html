@@ -510,12 +510,15 @@
     <label class="setting">
         AI model
         <select id="modelSelect">
+            <option value="auto">Auto Intelligence - recommended</option>
             <option value="standard">Standard - Qwen 0.5B</option>
             <option value="lite">Lite - SmolLM2 135M</option>
             <option value="cpu">Lite - CPU (experimental)</option>
         </select>
     </label>
-    <p class="privacy-note">Standard needs a larger initial download (about 786 MB for model weights alone). Lite is intended for slower devices. Models run on-device. AI answers can be wrong.</p>
+    <p class="privacy-note">Auto selects an engine locally. Standard may need a large download (about 786 MB for weights alone). Only one engine stays in memory. Cached files may be removed by the browser. AI answers can be wrong.</p>
+    <button type="button" class="dialog-button" id="prepareModels">Prepare all engines</button>
+    <p id="prepareStatus" class="privacy-note" role="status" aria-live="polite">Not checked in this session.</p>
 
     <button class="dialog-button" id="exportAll">
         Export conversations
@@ -555,7 +558,7 @@
 
     <div class="about-info">
         <p>Edition: Signature</p>
-        <p>Version: 2.0.0 Standard</p>
+        <p>Version: 2.1.0 Auto Intelligence</p>
         <p>AI engine: Qwen / SmolLM2 via Transformers.js</p>
         <p>Architecture: On-device inference and local tools</p>
         <p>AI output can be inaccurate. Not intended for high-stakes decisions.</p>

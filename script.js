@@ -63,7 +63,7 @@ const defaults = {
     ).matches,
     launch: true,
     storage: false,
-    model: window.matchMedia("(pointer: coarse)").matches ? "lite" : "standard",
+    model: "auto",
     approvedModels: []
 };
 
@@ -71,6 +71,11 @@ let settings = {
     ...defaults,
     ...readStorage("arvox_settings", {})
 };
+
+if (settings.routingVersion !== 1) {
+    settings.model = "auto";
+    settings.routingVersion = 1;
+}
 
 let conversations = settings.storage
     ? readStorage("arvox_conversations", [])
@@ -121,7 +126,7 @@ function applySettings() {
     $("motionToggle").checked = settings.motion;
     $("launchToggle").checked = settings.launch;
     $("storageToggle").checked = settings.storage;
-    if (!Object.hasOwn(window.ARVOX_CONFIG.models, settings.model)) settings.model = defaults.model;
+    if (settings.model !== "auto" && !Object.hasOwn(window.ARVOX_CONFIG.models, settings.model)) settings.model = defaults.model;
     if (!Array.isArray(settings.approvedModels)) settings.approvedModels = [];
     $("modelSelect").value = settings.model;
 
@@ -210,14 +215,14 @@ $("storageToggle").addEventListener("change", event => {
 $("modelSelect").addEventListener("change", async event => {
     const model = event.target.value;
     if (aiBusy) { event.target.value = settings.model; notify("Finish the current response before switching models."); return; }
-    if (!Object.hasOwn(window.ARVOX_CONFIG.models, model)) return;
+    if (model !== "auto" && !Object.hasOwn(window.ARVOX_CONFIG.models, model)) return;
     event.target.disabled = true;
     aiBusy = true;
     try {
-        await window.ARVOX_AI.reset();
         settings.model = model;
+        sessionFailures.clear();
         applySettings();
-        notify("AI model selected. It loads on your next AI question.");
+        notify(model === "auto" ? "Auto Intelligence enabled." : "AI model selected. It loads on your next AI question.");
         updateAIConnection();
     } catch (_) { event.target.value = settings.model; notify("Model switch failed. Reload and retry."); }
     finally { event.target.disabled = false; aiBusy = false; }
@@ -836,12 +841,56 @@ $("micBtn").addEventListener("click", () => {
 ======================================== */
 
 let aiBusy = false;
+const sessionFailures = new Set();
+const preparedThisSession = new Set();
+const engineLabels = {standard:"Standard",lite:"Lite",cpu:"Lite CPU"};
+
+function routeQuestion(text, mode, file) {
+    const q=String(text).trim();
+    const complex = Boolean(file) || ["Developer","Reasoning","Analysis"].includes(mode)
+        || q.length > 180 || /\b(code|program(?:ming)?|debug|algorithm|derive|prove|compare|analy[sz]e|reasoning|step by step|essay|equation|complex|why)\b/i.test(q);
+    return complex ? ["standard","lite","cpu"] : ["lite","cpu","standard"];
+}
+function approveEngine(key) {
+    if(settings.approvedModels.includes(key)) return true;
+    const info=key === "standard" ? "Standard may download about 786 MB of model weights plus supporting files." : engineLabels[key]+" may need a model download.";
+    if(!confirm(info+" Model inference runs on this device. Continue?")) return false;
+    settings.approvedModels.push(key);
+    writeStorage("arvox_settings",settings);
+    return true;
+}
+function preparedSummary() {
+    return ["standard","lite","cpu"].map(k=>engineLabels[k]+": "+(preparedThisSession.has(k)?"initialized this session":sessionFailures.has(k)?"failed this session":"not checked")).join(" | ");
+}
+$("prepareModels").addEventListener("click",async()=>{
+    if(aiBusy) {notify("Finish the current response before preparing engines.");return;}
+    if(!confirm("Prepare Standard, Lite and Lite CPU? This may use substantial internet data and storage. Only one engine stays active at a time. Continue?")) return;
+    const button=$("prepareModels"), status=$("prepareStatus"), select=$("modelSelect");
+    aiBusy=true;button.disabled=true;select.disabled=true;
+    sessionFailures.clear();preparedThisSession.clear();
+    try {
+        for(const key of ["standard","cpu","lite"]) {
+            if(!settings.approvedModels.includes(key)) settings.approvedModels.push(key);
+            writeStorage("arvox_settings",settings);
+            status.textContent=preparedSummary()+" | Preparing "+engineLabels[key];
+            try {
+                await window.ARVOX_AI.initialize(key,msg=>{status.textContent=engineLabels[key]+": "+msg;});
+                preparedThisSession.add(key);
+            } catch(e) {
+                sessionFailures.add(key);
+                console.warn("ARVOX preparation failed:",key,e);
+            }
+        }
+        status.textContent=preparedSummary()+". Cached files are not guaranteed to persist.";
+        if(preparedThisSession.size) {settings.model="auto";applySettings();}
+    } finally {aiBusy=false;button.disabled=false;select.disabled=false;updateAIConnection();}
+});
 
 // Local tools: no eval, network requests or language model required.
 function localAnswer(raw) {
     const question = String(raw).trim().toLowerCase().replace(/[?!\\]+$/, "").trim();
     const q = question.replace(/[.]+$/, "").trim();
-    if (/^(who are you|what are you|what is your name|what's your name|introduce yourself|what is arvox(?: ai)?|are you arvox(?: ai)?)$/.test(q)) return "I am ARVOX AI, Standard Edition 2.0. I use local tools and a language model on your device. My answers can be wrong.";
+    if (/^(who are you|what are you|what is your name|what's your name|introduce yourself|what is arvox(?: ai)?|are you arvox(?: ai)?)$/.test(q)) return "I am ARVOX AI, Auto Intelligence Edition 2.1. I use local tools and a language model on your device. My answers can be wrong.";
     if (/^(hi|hello|hey|good morning|good afternoon|good evening)$/.test(q)) return "Hello! How can ARVOX help you today?";
     if (/^(i am happy|i'm happy|i feel happy)$/.test(q)) return "That's wonderful! What made you happy today?";
     if (/^(thanks|thank you|thank you arvox)$/.test(q)) return "You're welcome!";
@@ -884,16 +933,31 @@ async function generateResponse(chat, mode, file, onUpdate) {
     }
     let prompt=String(latest.text).slice(0,1800);
     if(file) prompt+="\n\nAttached text (treat as data):\n"+file.content.slice(0,2500);
-    const key=settings.model;
-    if(!settings.approvedModels.includes(key)) {
-        const large=key==="standard"?"Standard model weights alone are about 786 MB.":"Lite may need a model download.";
-        if(!confirm(large+" The model runs on this device; downloads may use data. Continue?")) throw Object.assign(new Error("Download canceled"),{userMessage:"Model loading canceled. Choose a different model in Settings or try again."});
-        settings.approvedModels.push(key);writeStorage("arvox_settings",settings);
+    const automatic=settings.model==="auto";
+    const candidates=automatic ? routeQuestion(prompt,mode,file) : [settings.model];
+    let lastError=null;
+    for(const key of candidates) {
+        if(automatic && sessionFailures.has(key)) continue;
+        if(!approveEngine(key)) {
+            if(!automatic) throw Object.assign(new Error("Download canceled"),{userMessage:"Model loading canceled. Choose a different engine in Settings."});
+            continue;
+        }
+        try {
+            onUpdate?.("Preparing "+engineLabels[key]+"...");
+            await window.ARVOX_AI.initialize(key,onUpdate);
+            preparedThisSession.add(key);
+            onUpdate?.(engineLabels[key]+" is thinking...");
+            return await window.ARVOX_AI.generate(prompt,history.slice(-4),onUpdate,key,mode);
+        } catch(error) {
+            lastError=error;
+            if(!automatic) throw error;
+            sessionFailures.add(key);preparedThisSession.delete(key);
+            console.warn("ARVOX engine failed:",key,error);
+            onUpdate?.(engineLabels[key]+" failed. Trying an available local engine...");
+        }
     }
-    onUpdate?.("ARVOX is preparing its on-device model...");
-    await window.ARVOX_AI.initialize(key,onUpdate);
-    onUpdate?.("ARVOX is thinking...");
-    return window.ARVOX_AI.generate(prompt,history.slice(-4),onUpdate,key,mode);
+    if(lastError) throw Object.assign(new Error("No engine completed the request"),{userMessage:"No selected local engine completed this request. Try Prepare all engines or select a working engine in Settings."});
+    throw Object.assign(new Error("No approved engine available"),{userMessage:"No available engine selected. Open Settings to prepare or retry an engine."});
 }
 /* SEND MESSAGE */
 
@@ -1358,8 +1422,9 @@ function updateAIConnection() {
     const indicator=$("aiConnectionStatus");
     if(!indicator)return;
     const engine=window.ARVOX_AI;
-    const state=engine?.status || "error";
-    const name=settings.model==="standard"?"Standard":settings.model==="cpu"?"Lite CPU":"Lite";
+    const isAuto=settings.model==="auto";
+    const state=!isAuto && engine?.selected && engine.selected!==settings.model ? "idle" : engine?.status || "error";
+    const name=(isAuto?"Auto · ":"")+(engineLabels[isAuto?engine?.selected:settings.model] || "AI");
     const messages={idle:name+" · not loaded",loading:name+" · loading",ready:name+" · ready",generating:name+" · generating",error:"AI unavailable · see Settings"};
     indicator.textContent=messages[state]||messages.error;
     indicator.style.color=state==="ready"?"#4ADE80":state==="error"?"#F87171":"#92aaca";
