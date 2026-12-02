@@ -1,0 +1,575 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#030610">
+    <link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#050914">
+<link rel="apple-touch-icon" href="./assets/icon-192.png">
+
+
+    <title>ARVOX | Intelligence Beyond Limits</title>
+
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body data-theme="signature">
+
+<!-- SVG ICON LIBRARY -->
+
+<svg class="icon-library" xmlns="http://www.w3.org/2000/svg">
+
+    <symbol id="i-menu" viewBox="0 0 24 24">
+        <path d="M4 6h16M4 12h16M4 18h16"/>
+    </symbol>
+
+    <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14"/>
+    </symbol>
+
+    <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="10" cy="10" r="6"/>
+        <path d="m15 15 5 5"/>
+    </symbol>
+
+    <symbol id="i-send" viewBox="0 0 24 24">
+        <path d="M12 19V5M5 12l7-7 7 7"/>
+    </symbol>
+
+    <symbol id="i-attach" viewBox="0 0 24 24">
+        <path d="m8 13 7-7a3 3 0 0 1 4 4l-9 9a5 5 0 0 1-7-7l9-9"/>
+    </symbol>
+
+    <symbol id="i-mic" viewBox="0 0 24 24">
+        <rect x="9" y="2" width="6" height="13" rx="3"/>
+        <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/>
+    </symbol>
+
+    <symbol id="i-spark" viewBox="0 0 24 24">
+        <path d="m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3z"/>
+    </symbol>
+
+    <symbol id="i-code" viewBox="0 0 24 24">
+        <path d="m8 6-6 6 6 6m8-12 6 6-6 6m-2-16-4 20"/>
+    </symbol>
+
+    <symbol id="i-learn" viewBox="0 0 24 24">
+        <path d="M12 5v16M3 3c4 0 6 0 9 3 3-3 5-3 9-3v15c-4 0-6 0-9 3-3-3-5-3-9-3z"/>
+    </symbol>
+
+    <symbol id="i-compass" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="m16 8-3 5-5 3 3-5z"/>
+    </symbol>
+
+    <symbol id="i-chart" viewBox="0 0 24 24">
+        <path d="M4 3v18h17M9 17v-5m5 5V8m5 9V4"/>
+    </symbol>
+
+    <symbol id="i-reason" viewBox="0 0 24 24">
+        <path d="m12 2 10 10-10 10L2 12zM12 7v10M7 12h10"/>
+    </symbol>
+
+    <symbol id="i-arrow" viewBox="0 0 24 24">
+        <path d="M6 18 18 6M7 6h11v11"/>
+    </symbol>
+
+</svg>
+
+<!-- CINEMATIC INTRO -->
+
+<section class="launch" id="launch">
+
+    <div class="launch-light"></div>
+
+    <img class="launch-logo"
+         src="assets/arvox-logo.png"
+         alt="ARVOX — Intelligence Beyond Limits">
+
+    <p class="overline">
+        THE NEXT DIMENSION OF INTELLIGENCE
+    </p>
+
+    <button class="primary-button" id="enterBtn">
+        Enter ARVOX
+        <span>→</span>
+    </button>
+
+    <p class="launch-caption">
+        GENESIS · SIGNATURE EDITION
+    </p>
+
+</section>
+
+<!-- AMBIENT BACKGROUND -->
+
+<div class="ambient" aria-hidden="true">
+    <div class="aurora one"></div>
+    <div class="aurora two"></div>
+    <div class="aurora three"></div>
+    <div class="grid-pattern"></div>
+</div>
+
+<div class="application">
+
+    <div class="overlay" id="overlay"></div>
+
+    <!-- SIDEBAR -->
+
+    <aside class="sidebar" id="sidebar">
+
+        <div class="brand">
+
+            <svg class="brand-symbol" viewBox="0 0 48 48">
+                <path d="M3 42L24 4 45 42H34L24 23 14 42Z"
+                      fill="#59C8FF"/>
+                <path d="M7 35L42 17 33 30Z"
+                      fill="#DDF5FF"/>
+            </svg>
+
+            <div>
+                <h2>ARVOX</h2>
+                <small>BEYOND LIMITS</small>
+            </div>
+
+        </div>
+
+        <button class="new-chat" id="newChat">
+            <svg><use href="#i-plus"/></svg>
+            New conversation
+        </button>
+
+        <p class="section-label">WORKSPACE</p>
+
+        <nav class="navigation">
+            <button class="nav" id="dashboardBtn" type="button">
+    <svg viewBox="0 0 24 24"
+         fill="none"
+         stroke="currentColor"
+         stroke-width="1.7"
+         stroke-linecap="round"
+         stroke-linejoin="round">
+        <path d="M3 10L12 3L21 10"/>
+        <path d="M5 9V21H10V15H14V21H19V9"/>
+    </svg>
+    Home
+</button>
+            
+
+            <button class="nav active" id="homeBtn">
+                <svg><use href="#i-spark"/></svg>
+                Intelligence
+            </button>
+
+            <button class="nav" id="searchBtn">
+                <svg><use href="#i-search"/></svg>
+                Search conversations
+            </button>
+
+            <button class="nav" id="aboutBtn">
+                <svg><use href="#i-compass"/></svg>
+                About ARVOX
+            </button>
+
+            <button class="nav" id="settingsBtn">
+                <span class="nav-symbol">⚙</span>
+                Settings
+            </button>
+
+        </nav>
+
+        <p class="section-label">CONVERSATIONS</p>
+
+        <input type="search"
+               id="historySearch"
+               class="search-input"
+               placeholder="Search your history..."
+               aria-label="Search history">
+
+        <div class="history" id="history"></div>
+
+        <div class="sidebar-footer">
+
+            <div class="avatar">A</div>
+
+            <div>
+                <strong>ARVOX Workspace</strong>
+                <small>Personal edition</small>
+            </div>
+
+            <span class="status-dot"></span>
+
+        </div>
+
+    </aside>
+
+    <!-- MAIN WORKSPACE -->
+
+    <main class="workspace">
+
+        <header class="topbar">
+
+            <div class="header-group">
+
+                <button class="icon-button"
+                        id="menuBtn"
+                        aria-label="Toggle sidebar">
+                    <svg><use href="#i-menu"/></svg>
+                </button>
+
+                <div class="breadcrumb">
+                    ARVOX <span>/ Intelligence</span>
+                </div>
+
+            </div>
+
+            <div class="header-group">
+
+                <div class="edition">
+                    <span class="status-dot"></span>
+                    GENESIS
+                </div>
+
+                <button class="icon-button"
+                        id="themeBtn"
+                        title="Change theme"
+                        aria-label="Change theme">
+                    ◐
+                </button>
+
+            </div>
+
+        </header>
+
+        <section class="content" id="content">
+
+            <div class="welcome" id="welcome">
+
+                <div class="hero">
+
+                    <img class="hero-logo"
+                         src="assets/arvox-logo.png"
+                         alt="ARVOX brand artwork">
+
+                    <div class="overline">
+                        <span></span>
+                        INTELLIGENCE REIMAGINED
+                        <span></span>
+                    </div>
+
+                    <h1>
+                        Beyond
+                        <span>imagination.</span>
+                    </h1>
+
+                    <p class="subtitle">
+                        One workspace. Infinite possibilities.
+                    </p>
+
+                </div>
+
+                <div class="feature-heading">
+                    <span>DISCOVER YOUR POTENTIAL</span>
+                    <span>01 — 06</span>
+                </div>
+
+                <div class="features">
+
+                    <button class="feature"
+                            data-mode="Creative"
+                            data-prompt="Help me create an original idea.">
+
+                        <div class="feature-icon">
+                            <svg><use href="#i-spark"/></svg>
+                        </div>
+
+                        <svg class="card-arrow">
+                            <use href="#i-arrow"/>
+                        </svg>
+
+                        <h3>Create</h3>
+                        <p>Transform imagination into ideas.</p>
+
+                    </button>
+
+                    <button class="feature"
+                            data-mode="Developer"
+                            data-prompt="Help me develop a software project.">
+
+                        <div class="feature-icon">
+                            <svg><use href="#i-code"/></svg>
+                        </div>
+
+                        <svg class="card-arrow">
+                            <use href="#i-arrow"/>
+                        </svg>
+
+                        <h3>Develop</h3>
+                        <p>Build, innovate and engineer.</p>
+
+                    </button>
+
+                    <button class="feature"
+                            data-mode="Reasoning"
+                            data-prompt="Help me solve a complex problem.">
+
+                        <div class="feature-icon">
+                            <svg><use href="#i-reason"/></svg>
+                        </div>
+
+                        <svg class="card-arrow">
+                            <use href="#i-arrow"/>
+                        </svg>
+
+                        <h3>Reason</h3>
+                        <p>Think beyond the obvious.</p>
+
+                    </button>
+
+                    <button class="feature"
+                            data-mode="Learning"
+                            data-prompt="Help me understand a new concept.">
+
+                        <div class="feature-icon">
+                            <svg><use href="#i-learn"/></svg>
+                        </div>
+
+                        <svg class="card-arrow">
+                            <use href="#i-arrow"/>
+                        </svg>
+
+                        <h3>Learn</h3>
+                        <p>Knowledge without boundaries.</p>
+
+                    </button>
+
+                    <button class="feature"
+                            data-mode="Explorer"
+                            data-prompt="Help me explore a new subject.">
+
+                        <div class="feature-icon">
+                            <svg><use href="#i-compass"/></svg>
+                        </div>
+
+                        <svg class="card-arrow">
+                            <use href="#i-arrow"/>
+                        </svg>
+
+                        <h3>Explore</h3>
+                        <p>Discover new perspectives.</p>
+
+                    </button>
+
+                    <button class="feature"
+                            data-mode="Analysis"
+                            data-prompt="Help me analyze some information.">
+
+                        <div class="feature-icon">
+                            <svg><use href="#i-chart"/></svg>
+                        </div>
+
+                        <svg class="card-arrow">
+                            <use href="#i-arrow"/>
+                        </svg>
+
+                        <h3>Analyze</h3>
+                        <p>Turn information into insights.</p>
+
+                    </button>
+
+                </div>
+
+            </div>
+
+            <div class="messages"
+                 id="messages"
+                 aria-live="polite"></div>
+
+        </section>
+
+        <!-- MESSAGE COMPOSER -->
+
+        <section class="composer-area">
+
+            <form class="composer" id="chatForm">
+
+                <div class="attachment" id="attachment" hidden>
+                    <span id="attachmentName"></span>
+                    <button type="button"
+                            id="removeFile"
+                            aria-label="Remove attachment">×</button>
+                </div>
+
+                <textarea id="userInput"
+                          rows="2"
+                          placeholder="Ask ARVOX anything..."
+                          aria-label="Your message"></textarea>
+
+                <div class="composer-toolbar">
+
+                    <div class="tools">
+
+                        <input type="file"
+                               id="fileInput"
+                               accept=".txt,.md,.csv,.json,.html,.css,.js,.py,.c,.cpp"
+                               hidden>
+
+                        <button type="button"
+                                class="icon-button"
+                                id="attachBtn"
+                                aria-label="Attach text file"
+                                title="Attach text file">
+                            <svg><use href="#i-attach"/></svg>
+                        </button>
+
+                        <button type="button"
+                                class="icon-button"
+                                id="micBtn"
+                                aria-label="Voice input"
+                                title="Voice input">
+                            <svg><use href="#i-mic"/></svg>
+                        </button>
+
+                        <select id="modeSelect"
+                                aria-label="Intelligence mode">
+
+                            <option>Genesis</option>
+                            <option>Creative</option>
+                            <option>Developer</option>
+                            <option>Reasoning</option>
+                            <option>Learning</option>
+                            <option>Explorer</option>
+                            <option>Analysis</option>
+
+                        </select>
+
+                    </div>
+
+                    <button class="send-button"
+                            type="submit"
+                            aria-label="Send message">
+                        <svg><use href="#i-send"/></svg>
+                    </button>
+
+                </div>
+
+            </form>
+
+            <footer class="composer-footer">
+                <span>ARVOX · Signature Edition</span>
+                <span id="aiConnectionStatus">Checking AI connection...</span>
+            </footer>
+
+        </section>
+
+    </main>
+
+</div>
+
+<!-- SETTINGS -->
+
+<dialog id="settingsDialog">
+
+    <div class="dialog-header">
+        <h2>Personalize ARVOX</h2>
+        <button class="icon-button"
+                data-close="settingsDialog"
+                aria-label="Close settings">×</button>
+    </div>
+
+    <p class="muted">Your intelligence. Your experience.</p>
+
+    <label class="setting">
+        Visual theme
+        <select id="themeSelect">
+            <option value="signature">Signature Blue</option>
+            <option value="obsidian">Obsidian Black</option>
+            <option value="sapphire">Royal Sapphire</option>
+        </select>
+    </label>
+
+    <label class="setting">
+        Ambient animations
+        <input type="checkbox" id="motionToggle">
+    </label>
+
+    <label class="setting">
+        Launch screen
+        <input type="checkbox" id="launchToggle">
+    </label>
+
+    <label class="setting">
+        Save history locally
+        <input type="checkbox" id="storageToggle">
+    </label>
+
+    <button class="dialog-button" id="exportAll">
+        Export conversations
+    </button>
+
+    <button class="dialog-button danger" id="clearHistory">
+        Delete all conversations
+    </button>
+
+    <p class="privacy-note">
+        Browser history is not encrypted.
+        Voice recognition may use an online service.
+    </p>
+
+</dialog>
+
+<!-- ABOUT -->
+
+<dialog id="aboutDialog">
+
+    <div class="dialog-header">
+        <h2>About ARVOX</h2>
+        <button class="icon-button"
+                data-close="aboutDialog"
+                aria-label="Close about">×</button>
+    </div>
+
+    <img class="about-logo"
+         src="assets/arvox-logo.png"
+         alt="ARVOX">
+
+    <h2>Intelligence Beyond Limits.</h2>
+
+    <p class="muted">
+        An intelligence workspace for creativity,
+        learning, development and discovery.
+    </p>
+
+    <div class="about-info">
+        <p>Edition: Signature</p>
+        <p>Version: 1.0</p>
+        <p>AI engine: Not connected</p>
+        <p>Architecture: Local-first frontend</p>
+    </div>
+
+</dialog>
+
+<div class="toast" id="toast" role="status"></div>
+<script src="./ai-config.js"></script>
+<script src="./ai-engine.js"></script>
+<script src="script.js"></script>
+<script>
+    if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+            navigator.serviceWorker.register("./sw.js")
+                .then(() => {
+                    console.log("ARVOX Service Worker registered");
+                })
+                .catch(error => {
+                    console.error("ARVOX Service Worker error:", error);
+                });
+        });
+    }
+</script>
+</body>
+</html>
