@@ -21,6 +21,7 @@
             if (previous) await previous.dispose();
         },
         async initialize(key = "lite", onProgress) {
+            if (key === "standard" && window.ARVOX_CONFIG.mobileSafe) throw fail("Standard is disabled on mobile for stability. Use Lite or Lite CPU.");
             const model = getModel(key);
             if (active && selected === key) return active;
             if (pending) {
@@ -52,7 +53,7 @@
                             const part = Number.isFinite(p.progress) && p.total > 0
                                 ? Math.max(0,Math.min(100,Math.round(p.progress))) + "%"
                                 : Number.isFinite(p.loaded) ? (p.loaded/1048576).toFixed(1)+" MB" : "in progress";
-                            onProgress?.("Downloading " + name + ": " + part + " (per file)");
+                            onProgress?.("Loading model file " + name + ": " + part + " (per file)");
                         } else if (p.status === "done") onProgress?.("Preparing model files...");
                     }
                 });
@@ -72,7 +73,7 @@
             const instruction = coding
                 ? "You are ARVOX AI. Answer the latest request with complete, runnable code in a fenced code block. Include required imports, correct input/output and relevant edge cases. Check syntax and logic. Keep explanations short. Do not claim you executed the code. Say if unsure."
                 : "You are ARVOX AI. Answer the latest question directly, briefly and accurately. Admit uncertainty. Do not request private information. " + (modes[mode] || "");
-            const maxTokens = coding ? (key === "standard" ? 320 : 160)
+            const maxTokens = window.ARVOX_CONFIG.mobileSafe ? (coding ? 128 : detailed ? 96 : 64) : coding ? (key === "standard" ? 320 : 160)
                 : detailed ? (key === "standard" ? 180 : model.maxTokens)
                 : key === "standard" ? 96 : key === "lite" ? 72 : 64;
             let partial = "", lastPaint = 0, firstTokenMs = null;

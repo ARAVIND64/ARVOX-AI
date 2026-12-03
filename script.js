@@ -67,6 +67,8 @@ const defaults = {
     approvedModels: []
 };
 
+const mobileSafe = window.ARVOX_CONFIG.mobileSafe;
+
 let settings = {
     ...defaults,
     ...readStorage("arvox_settings", {})
@@ -128,6 +130,12 @@ function applySettings() {
     $("storageToggle").checked = settings.storage;
     if (settings.model !== "auto" && !Object.hasOwn(window.ARVOX_CONFIG.models, settings.model)) settings.model = defaults.model;
     if (!Array.isArray(settings.approvedModels)) settings.approvedModels = [];
+    if (mobileSafe && settings.model === "standard") settings.model = "auto";
+    const standardOption = $("modelSelect").querySelector('option[value="standard"]');
+    standardOption.disabled = mobileSafe;
+    if (mobileSafe) standardOption.textContent = "Standard - desktop only";
+    $("prepareModels").textContent = mobileSafe ? "Prepare mobile engines" : "Prepare all engines";
+    $("modelPolicy").textContent = mobileSafe ? "Mobile Safe Mode: Auto uses Lite or Lite CPU only. Standard is disabled to reduce crashes. Cached files may be removed by the browser. AI answers can be wrong." : "Auto selects engines locally. Standard may need about 786 MB of model weights. One engine stays active at a time. Cached files may be removed by the browser. AI answers can be wrong.";
     $("modelSelect").value = settings.model;
 
     writeStorage("arvox_settings", settings);
@@ -214,6 +222,7 @@ $("storageToggle").addEventListener("change", event => {
 
 $("modelSelect").addEventListener("change", async event => {
     const model = event.target.value;
+    if (mobileSafe && model === "standard") { event.target.value = settings.model; notify("Standard is disabled on mobile."); return; }
     if (aiBusy) { event.target.value = settings.model; notify("Finish the current response before switching models."); return; }
     if (model !== "auto" && !Object.hasOwn(window.ARVOX_CONFIG.models, model)) return;
     event.target.disabled = true;
@@ -906,6 +915,7 @@ function classifyQuestion(text, mode, file) {
     return {coding,detailed,followup};
 }
 function routeQuestion(text, mode, file, activeKey = null) {
+    if (mobileSafe) return activeKey === "cpu" ? ["cpu","lite"] : ["lite","cpu"];
     const task = classifyQuestion(text, mode, file);
     if (task.coding || task.detailed) return ["standard","lite","cpu"];
     if (activeKey === "standard") return ["standard","lite","cpu"];
@@ -914,7 +924,7 @@ function routeQuestion(text, mode, file, activeKey = null) {
 }
 // Keep only complete recent exchanges, bounded by a small character budget.
 function compactHistory(messages, task) {
-    const budget = task.followup ? 1400 : task.coding || task.detailed ? 900 : 650;
+    const budget = mobileSafe ? 500 : task.followup ? 1400 : task.coding || task.detailed ? 900 : 650;
     const prior = messages.slice(0,-1).filter(m=>!m.failed && !m.localTool);
     const pairs = [];
     for (let i=0; i<prior.length-1; i++) {
@@ -935,6 +945,7 @@ function compactHistory(messages, task) {
     return history;
 }
 function approveEngine(key) {
+    if(mobileSafe && key === "standard") return false;
     if(settings.approvedModels.includes(key)) return true;
     const info=key === "standard" ? "Standard may download about 786 MB of model weights plus supporting files." : engineLabels[key]+" may need a model download.";
     if(!confirm(info+" Model inference runs on this device. Continue?")) return false;
@@ -943,16 +954,16 @@ function approveEngine(key) {
     return true;
 }
 function preparedSummary() {
-    return ["standard","lite","cpu"].map(k=>engineLabels[k]+": "+(preparedThisSession.has(k)?"initialized this session":sessionFailures.has(k)?"failed this session":"not checked")).join(" | ");
+    return (mobileSafe ? ["lite","cpu"] : ["standard","lite","cpu"]).map(k=>engineLabels[k]+": "+(preparedThisSession.has(k)?"initialized this session":sessionFailures.has(k)?"failed this session":"not checked")).join(" | ");
 }
 $("prepareModels").addEventListener("click",async()=>{
     if(aiBusy) {notify("Finish the current response before preparing engines.");return;}
-    if(!confirm("Prepare Standard, Lite and Lite CPU? This may use substantial internet data and storage. Only one engine stays active at a time. Continue?")) return;
+    if(!confirm((mobileSafe ? "Prepare Lite and Lite CPU?" : "Prepare Standard, Lite and Lite CPU?")+" This may use internet data and storage. Only one engine stays active at a time. Continue?")) return;
     const button=$("prepareModels"), status=$("prepareStatus"), select=$("modelSelect");
     aiBusy=true;button.disabled=true;select.disabled=true;
     sessionFailures.clear();preparedThisSession.clear();
     try {
-        for(const key of ["standard","cpu","lite"]) {
+        for(const key of (mobileSafe ? ["cpu","lite"] : ["standard","cpu","lite"])) {
             if(!settings.approvedModels.includes(key)) settings.approvedModels.push(key);
             writeStorage("arvox_settings",settings);
             status.textContent=preparedSummary()+" | Preparing "+engineLabels[key];
@@ -973,7 +984,7 @@ $("prepareModels").addEventListener("click",async()=>{
 function localAnswer(raw) {
     const question = String(raw).trim().toLowerCase().replace(/[?!\\]+$/, "").trim();
     const q = question.replace(/[.]+$/, "").trim();
-    if (/^(who are you|what are you|what is your name|what's your name|introduce yourself|what is arvox(?: ai)?|are you arvox(?: ai)?)$/.test(q)) return "I am ARVOX AI, Auto Intelligence Edition 2.2. I use local tools and a language model on your device. My answers can be wrong.";
+    if (/^(who are you|what are you|what is your name|what's your name|introduce yourself|what is arvox(?: ai)?|are you arvox(?: ai)?)$/.test(q)) return "I am ARVOX AI, Stability Edition 2.3. I use local tools and a language model on your device. My answers can be wrong.";
     if (/^(hi|hello|hey|good morning|good afternoon|good evening)$/.test(q)) return "Hello! How can ARVOX help you today?";
     if (/^(i am happy|i'm happy|i feel happy)$/.test(q)) return "That's wonderful! What made you happy today?";
     if (/^(thanks|thank you|thank you arvox)$/.test(q)) return "You're welcome!";
@@ -1012,7 +1023,7 @@ async function generateResponse(chat, mode, file, onUpdate) {
     const automatic=settings.model==="auto";
     const task=classifyQuestion(prompt,mode,file);
     const activeKey=window.ARVOX_AI.status==="ready" ? window.ARVOX_AI.selected : null;
-    const candidates=automatic ? routeQuestion(prompt,mode,file,activeKey) : [settings.model];
+    const candidates=(automatic ? routeQuestion(prompt,mode,file,activeKey) : [settings.model]).filter(key=>!mobileSafe || key!=="standard");
     const history=compactHistory(chat.messages,task);
     let lastError=null;
     for(const key of candidates) {
