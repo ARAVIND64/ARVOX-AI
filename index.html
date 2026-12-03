@@ -525,7 +525,7 @@
             <option value="cpu">Lite - CPU (experimental)</option>
         </select>
     </label>
-    <p id="modelPolicy" class="privacy-note">Auto selects an engine locally and may reuse an already loaded Standard engine for shorter questions to avoid switching. Standard may need a large download (about 786 MB for weights alone). Only one engine stays in memory. Cached files may be removed by the browser. AI answers can be wrong.</p>
+    <p class="privacy-note" id="modelPolicy">Auto selects a compatible engine locally. Model files may be cached or downloaded. AI answers can be wrong.</p>
     <button type="button" class="dialog-button" id="prepareModels">Prepare all engines</button>
     <p id="prepareStatus" class="privacy-note" role="status" aria-live="polite">Not checked in this session.</p>
 
@@ -567,7 +567,7 @@
 
     <div class="about-info">
         <p>Edition: Signature</p>
-        <p>Version: 2.3.0 Device-aware Stability</p>
+        <p>Version: 2.4.0 Intelligence &amp; Reliability</p>
         <p>AI engine: Qwen / SmolLM2 via Transformers.js</p>
         <p>Architecture: On-device inference and local tools</p>
         <p>AI output can be inaccurate. Not intended for high-stakes decisions.</p>

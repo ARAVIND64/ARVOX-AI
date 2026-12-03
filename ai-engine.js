@@ -2,6 +2,13 @@
 (() => {
     let active = null, pending = null, selected = null, library = null;
     let state = "idle", lastMetrics = null;
+    const guardKey = "arvox_mobile_engine_loading";
+    let interrupted = null;
+    if (window.ARVOX_CONFIG.mobileSafe) {
+        try { interrupted = localStorage.getItem(guardKey); localStorage.removeItem(guardKey); } catch (_) {}
+    }
+    const markLoading = key => { if (window.ARVOX_CONFIG.mobileSafe) { try { localStorage.setItem(guardKey,key); } catch (_) {} } };
+    const clearLoading = () => { if (window.ARVOX_CONFIG.mobileSafe) { try { localStorage.removeItem(guardKey); } catch (_) {} } };
     const report = (status, message) => {
         state = status;
         window.dispatchEvent(new CustomEvent("arvox-engine", {detail: {status, message}}));
@@ -11,6 +18,7 @@
         ? window.ARVOX_CONFIG.models[key] : window.ARVOX_CONFIG.models.lite;
     window.ARVOX_AI = {
         get status() { return state; },
+        get interruptedEngine() { return interrupted; },
         get selected() { return selected; },
         get lastMetrics() { return lastMetrics; },
         async reset() {
@@ -21,7 +29,7 @@
             if (previous) await previous.dispose();
         },
         async initialize(key = "lite", onProgress) {
-            if (key === "standard" && window.ARVOX_CONFIG.mobileSafe) throw fail("Standard is disabled on mobile for stability. Use Lite or Lite CPU.");
+            if (key === "standard" && window.ARVOX_CONFIG.mobileSafe) throw fail("Standard is disabled on mobile for stability. Use Lite or Auto.");
             const model = getModel(key);
             if (active && selected === key) return active;
             if (pending) {
@@ -30,6 +38,7 @@
             }
             if (active) await this.reset();
             selected = key;
+            markLoading(key);
             report("loading", "Loading " + model.name);
             pending = (async () => {
                 if (model.device === "webgpu" && !(navigator.gpu && await navigator.gpu.requestAdapter())) {
@@ -62,7 +71,7 @@
             })();
             try { return await pending; }
             catch (e) { active = null; selected = null; report("error", "AI loading failed"); throw e; }
-            finally { pending = null; }
+            finally { pending = null; clearLoading(); }
         },
         async generate(message, history = [], onUpdate, key = "lite", mode = "Genesis", task = {}) {
             const model = getModel(key);
@@ -73,9 +82,9 @@
             const instruction = coding
                 ? "You are ARVOX AI. Answer the latest request with complete, runnable code in a fenced code block. Include required imports, correct input/output and relevant edge cases. Check syntax and logic. Keep explanations short. Do not claim you executed the code. Say if unsure."
                 : "You are ARVOX AI. Answer the latest question directly, briefly and accurately. Admit uncertainty. Do not request private information. " + (modes[mode] || "");
-            const maxTokens = window.ARVOX_CONFIG.mobileSafe ? (coding ? 128 : detailed ? 96 : 64) : coding ? (key === "standard" ? 320 : 160)
-                : detailed ? (key === "standard" ? 180 : model.maxTokens)
-                : key === "standard" ? 96 : key === "lite" ? 72 : 64;
+            const maxTokens = coding ? (key === "standard" ? 320 : 160)
+                : detailed ? (key === "standard" ? 180 : window.ARVOX_CONFIG.mobileSafe ? 96 : model.maxTokens)
+                : key === "standard" ? 96 : key === "lite" ? (window.ARVOX_CONFIG.mobileSafe ? 64 : 72) : 64;
             let partial = "", lastPaint = 0, firstTokenMs = null;
             const started = performance.now();
             lastMetrics = null;
@@ -106,7 +115,11 @@
                 lastMetrics = {generationMs:performance.now()-started, firstTokenMs};
                 onUpdate?.(answer.trim());
                 return answer.trim();
-            } finally { report("ready", model.name + " ready"); }
+            } catch (e) {
+                try { await this.reset(); } catch (_) {}
+                report("error", "AI generation failed");
+                throw e;
+            } finally { if (active) report("ready", model.name + " ready"); }
         }
     };
 })();
